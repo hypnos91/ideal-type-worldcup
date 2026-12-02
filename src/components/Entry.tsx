@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client-api";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { parsePlayer } from "@/lib/validation";
 
 export default function Entry() {
@@ -41,7 +42,7 @@ export default function Entry() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
-      <div className="animate-pop flex flex-col gap-7 rounded-3xl border border-white/10 bg-card/80 p-6 shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-8">
+      <GlassCard live className="flex flex-col gap-7 rounded-3xl p-6 sm:p-8">
         <h1 className="text-center text-3xl font-black sm:text-4xl">이상형 월드컵</h1>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           {field("email", "이메일", { type: "email", autoComplete: "email", inputMode: "email", placeholder: "you@example.com" })}
@@ -52,14 +53,11 @@ export default function Entry() {
               {error}
             </p>
           )}
-          <button
-            disabled={busy}
-            className="mt-2 rounded-2xl bg-accent py-4 text-lg font-black text-white shadow-lg shadow-accent/30 transition hover:brightness-110 disabled:opacity-60"
-          >
+          <GlassButton type="submit" size="xl" material="tinted" disabled={busy} className="mt-2 w-full bg-accent font-black text-white">
             {busy ? "들어가는 중…" : "내 월드컵 시작"}
-          </button>
+          </GlassButton>
         </form>
-      </div>
+      </GlassCard>
     </main>
   );
 }
