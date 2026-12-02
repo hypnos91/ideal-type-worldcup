@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { GameView, PublicCandidate } from "@/lib/api-types";
 import { ApiError, api } from "@/lib/client-api";
 import { replay, roundLabel, summary, type CurrentMatch } from "@/lib/tournament";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import { CandidateInfo, CandidatePhoto, FaceAvatar } from "./CandidateCard";
 import EmojiBurst from "./EmojiBurst";
 
@@ -121,10 +122,10 @@ export default function Game({ game, onDone }: { game: GameView; onDone: () => v
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6 sm:py-10">
-      <div className="animate-pop flex flex-col gap-5 rounded-3xl border border-white/10 bg-card/80 p-5 shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-8">
+      <GlassCard live className="flex flex-col gap-5 rounded-3xl p-5 sm:p-8">
         {saveError}
         <Result game={game} picks={picks} saving={save.kind !== "idle"} onDone={onDone} />
-      </div>
+      </GlassCard>
     </main>
   );
 }
@@ -189,9 +190,7 @@ function FullscreenMatch({
         </div>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           {/* 아이콘만 있는 리퀴드 글라스 버튼(2026-11-28 사용자 지시) */}
-          <button onClick={onExit} aria-label="나가기" title="나가기" className="glass pointer-events-auto size-11 justify-self-start">
-            <X className="size-5" weight="bold" />
-          </button>
+          <GlassButton onClick={onExit} aria-label="나가기" title="나가기" size="lg" icon={<X weight="bold" />} className="pointer-events-auto !w-12 justify-self-start !px-0" />
           <div className="text-center">
             <h1 className="text-xl font-black drop-shadow sm:text-3xl">{roundLabel(current.roundSize)}</h1>
             {current.totalMatches > 1 && (
@@ -200,15 +199,15 @@ function FullscreenMatch({
               </p>
             )}
           </div>
-          <button
+          <GlassButton
             onClick={onUndo}
             disabled={!canUndo}
             aria-label="되돌리기"
             title="되돌리기"
-            className="glass pointer-events-auto size-11 justify-self-end disabled:invisible"
-          >
-            <ArrowCounterClockwise className="size-5" weight="bold" />
-          </button>
+            size="lg"
+            icon={<ArrowCounterClockwise weight="bold" />}
+            className="pointer-events-auto !w-12 justify-self-end !px-0 disabled:invisible"
+          />
         </div>
         {notice && <div className="pointer-events-auto mx-auto mt-2 w-fit max-w-[92%]">{notice}</div>}
       </div>
@@ -275,13 +274,9 @@ function Result({
         </ol>
       </div>
 
-      <button
-        onClick={onDone}
-        disabled={saving}
-        className="w-full rounded-2xl bg-accent py-3 font-bold text-white hover:brightness-110 disabled:opacity-50"
-      >
+      <GlassButton onClick={onDone} disabled={saving} size="lg" material="tinted" className="w-full bg-accent text-white">
         {saving ? "결과 저장 중…" : "내 월드컵으로"}
-      </button>
+      </GlassButton>
     </section>
   );
 }

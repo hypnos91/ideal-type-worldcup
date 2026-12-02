@@ -3,6 +3,7 @@
 // 관리자 화면 공용 부품. 그랜터 디자인 시스템(Tailwind neutral 팔레트, 버튼 filled/tonal/outlined/ghost,
 // 크기 40·32px, 표는 가로선만, 브랜드 액센트 sky-500)의 규격을 그대로 따른다.
 import { X } from "@phosphor-icons/react";
+import { GlassButton } from "@/components/liquid-glass";
 import { useEffect, useId } from "react";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
@@ -36,13 +37,28 @@ export function buttonClass(variant: Variant = "filled", size: Size = "md", clas
   );
 }
 
+/** 주요 동작(filled)은 리퀴드 글라스(색 유리) 버튼, 나머지는 기존 디자인 시스템 버튼.
+ *  표의 줄마다 있는 작은 버튼(ghost·tonal)까지 유리로 만들면 한 화면에 수백 개라 무거워지므로 주요 동작만(2026-12-02) */
 export function Button({
   variant = "filled",
   size = "md",
   className,
+  type = "button",
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
-  return <button type="button" {...props} className={buttonClass(variant, size, className)} />;
+  if (variant === "filled") {
+    return (
+      <GlassButton
+        material="tinted"
+        size={size === "md" ? "md" : "sm"}
+        type={type as "button" | "submit" | "reset"}
+        pull={false}
+        {...(props as object)}
+        className={cn("bg-neutral-900 text-neutral-50 dark:bg-neutral-200 dark:text-neutral-900 [&_svg]:size-4", className)}
+      />
+    );
+  }
+  return <button type={type} {...props} className={buttonClass(variant, size, className)} />;
 }
 
 export const inputClass =

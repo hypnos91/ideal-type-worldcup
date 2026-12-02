@@ -7,6 +7,7 @@ import type { GameView, MeResponse } from "@/lib/api-types";
 import { ApiError, api } from "@/lib/client-api";
 import { SIZES, replay, roundLabel } from "@/lib/tournament";
 import { CandidateInfo, CandidatePhoto } from "./CandidateCard";
+import { GlassButton, GlassCard } from "@/components/liquid-glass";
 import Game from "./Game";
 
 export default function MyWorldCup() {
@@ -128,14 +129,7 @@ export default function MyWorldCup() {
           <h1 className="text-2xl font-black sm:text-3xl">{me.player.name}님의 이상형 월드컵</h1>
           <p className="mt-1 text-sm text-muted">{me.player.email}</p>
         </div>
-        <button
-          onClick={logout}
-          aria-label="나가기"
-          title="나가기"
-          className="-mt-1 -mr-1 shrink-0 rounded-full p-2 text-muted transition hover:bg-white/10 hover:text-fg"
-        >
-          <X className="size-5" weight="bold" />
-        </button>
+        <GlassButton onClick={logout} aria-label="나가기" title="나가기" size="md" icon={<X weight="bold" />} className="-mt-1 -mr-1 !w-10 !px-0" />
       </header>
 
       {error && (
@@ -145,18 +139,17 @@ export default function MyWorldCup() {
       )}
 
       {me.playing && ongoing && (
-        <button
-          onClick={() => setPlaying(me.playing)}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4 text-left transition hover:bg-accent/15"
-        >
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4">
           <span>
             <span className="block text-sm text-muted">진행 중인 월드컵</span>
             <span className="font-bold">
               {me.playing.size}강 · {roundLabel(ongoing.roundSize)} {ongoing.matchNo}/{ongoing.totalMatches}
             </span>
           </span>
-          <span className="shrink-0 rounded-full bg-accent px-4 py-2 text-sm font-bold text-white">이어하기</span>
-        </button>
+          <GlassButton onClick={() => setPlaying(me.playing)} material="tinted" className="bg-accent text-white">
+            이어하기
+          </GlassButton>
+        </div>
       )}
 
       <section className="flex flex-col gap-3">
@@ -169,28 +162,25 @@ export default function MyWorldCup() {
             {SIZES.map((s) => {
               const ok = me.sizes.includes(s);
               return (
-                <button
+                <GlassButton
                   key={s}
+                  size="xl"
                   onClick={() => void start(s)}
                   disabled={!ok || busy}
-                  className="rounded-2xl bg-white/[.06] py-4 font-black shadow-sm transition hover:bg-accent hover:text-white disabled:opacity-40 disabled:hover:bg-white/[.06] disabled:hover:text-fg"
+                  className="w-full !flex-col !gap-0 !px-2 leading-tight font-black"
                 >
                   {s}강
                   {!ok && <span className="block text-[11px] font-normal">후보 부족</span>}
-                </button>
+                </GlassButton>
               );
             })}
           </div>
         ) : (
           <div className="rounded-2xl bg-white/[.06] p-5 text-center">
             <p className="font-bold">모든 후보를 다 봤어요 👀</p>
-            <button
-              onClick={() => void reset()}
-              disabled={busy}
-              className="mt-4 rounded-full bg-accent px-5 py-2 font-bold text-white disabled:opacity-50"
-            >
+            <GlassButton onClick={() => void reset()} disabled={busy} material="tinted" className="mt-4 bg-accent text-white">
               처음부터 다시 하기
-            </button>
+            </GlassButton>
           </div>
         )}
       </section>
@@ -202,15 +192,16 @@ export default function MyWorldCup() {
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {me.history.map((h) => (
               <li key={h.gameId} className={`relative overflow-hidden rounded-2xl bg-white/[.06] shadow-sm transition ${removing === h.gameId ? "opacity-40" : ""}`}>
-                <button
+                <GlassButton
                   onClick={() => void removeHistory(h.gameId, h.champion.name, h.size)}
                   disabled={removing === h.gameId}
                   aria-label={`${h.champion.name} 기록 지우기`}
                   title="기록 지우기"
-                  className="absolute top-2 right-2 z-10 rounded-full bg-black/55 p-1.5 text-white/90 backdrop-blur transition hover:bg-black/75 hover:text-white"
-                >
-                  <X className="size-3.5" weight="bold" />
-                </button>
+                  size="sm"
+                  pull={false}
+                  icon={<X weight="bold" />}
+                  className="!absolute top-2 right-2 z-10 !w-8 !px-0"
+                />
                 <CandidatePhoto c={h.champion} className="aspect-[3/4] w-full" />
                 <div className="flex flex-col gap-1 px-2 py-3">
                   <CandidateInfo c={h.champion} size="sm" />
@@ -231,9 +222,9 @@ export default function MyWorldCup() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-6 sm:py-10">
-      <div className="animate-pop flex flex-col gap-6 rounded-3xl border border-white/10 bg-card/80 p-5 shadow-2xl shadow-black/50 backdrop-blur-xl sm:p-8">
+      <GlassCard live className="flex flex-col gap-6 rounded-3xl p-5 sm:p-8">
         {children}
-      </div>
+      </GlassCard>
     </main>
   );
 }
