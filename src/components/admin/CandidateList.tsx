@@ -16,6 +16,11 @@ import { Badge, Button, Dialog, Notice, PageHeader, buttonClass, cn } from "./ui
 // 고정 열: 표 바탕색을 칠해 밑으로 지나가는 열이 비치지 않게 하고, 가로로 밀렸을 때만 경계 그림자
 const PIN_BASE = "sticky z-10 bg-white dark:bg-neutral-900 transition-shadow";
 const PIN_LEFT = `${PIN_BASE} left-0 group-data-[left=true]/scroll:shadow-[10px_0_12px_-10px_rgba(0,0,0,0.35)]`;
+/** 줄마다 있는 숨기기·수정·삭제 버튼 그룹: 바깥 테두리 하나에 세로 구분선, 높이 32px(디자인 시스템 sm) */
+const ACTION_GROUP =
+  "inline-flex h-8 overflow-hidden rounded-md border border-neutral-200 bg-white divide-x divide-neutral-200 dark:border-neutral-700 dark:divide-neutral-700 dark:bg-transparent";
+const ACTION =
+  "px-3 text-sm font-medium whitespace-nowrap text-neutral-900 transition-colors hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 dark:text-neutral-50 dark:hover:bg-neutral-800";
 const PIN_RIGHT = `${PIN_BASE} right-0 group-data-[right=true]/scroll:shadow-[-10px_0_12px_-10px_rgba(0,0,0,0.35)]`;
 const PIN_ROW_HOVER = "group-hover/row:bg-neutral-50 dark:group-hover/row:bg-neutral-800";
 
@@ -75,6 +80,20 @@ export default function CandidateList() {
     setBusyId(c.id);
     try {
       replace(await api<AdminCandidate>("/api/admin/candidates", { method: "PUT", body: { id: c.id, active: !c.active, ...parsed.value } }));
+    } catch (e) {
+      setError(onApiError(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  /** 삭제: 게임에 나온 적 없으면 사진까지 완전히 지우고, 나온 적 있으면 지난 기록용으로 남긴 채 목록에서만 뺀다(2026-12-07 사용자 지시) */
+  const remove = async (c: AdminCandidate) => {
+    if (!window.confirm(`'${c.name}' 후보를 삭제할까요? 목록에서 사라지고 되돌릴 수 없어요. 이미 끝난 월드컵 기록에는 남아요.`)) return;
+    setBusyId(c.id);
+    try {
+      await api("/api/admin/candidates", { method: "DELETE", body: { id: c.id } });
+      setList((l) => l?.filter((x) => x.id !== c.id) ?? null);
     } catch (e) {
       setError(onApiError(e));
     } finally {
@@ -143,7 +162,7 @@ export default function CandidateList() {
       </div>
 
       {/* 표: 모서리 0 · 좌우 테두리 없음 · 가로선만, 머리글은 아래 선 하나.
-          사진+이름 열은 왼쪽, 숨기기·수정 열은 오른쪽에 고정(2026-11-28 사용자 지시). 가로로 밀리면 고정 열 경계에 그림자 */}
+          사진+이름 열은 왼쪽, 숨기기·수정·삭제 열은 오른쪽에 고정(2026-11-28 사용자 지시). 가로로 밀리면 고정 열 경계에 그림자 */}
       <div
         ref={scrollRef}
         onScroll={updateEdges}
@@ -210,13 +229,17 @@ export default function CandidateList() {
                   </td>
                   <td className="px-3 align-middle whitespace-nowrap text-neutral-500 tabular-nums">{new Date(c.createdAt).toLocaleDateString("ko-KR")}</td>
                   <td className={cn(PIN_RIGHT, PIN_ROW_HOVER, "py-2 pl-3 text-right align-middle whitespace-nowrap")}>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="ghost" size="sm" disabled={busyId === c.id} onClick={() => void toggle(c)}>
+                    {/* 숨기기·수정·삭제를 한 덩어리 버튼 그룹으로(2026-12-07 사용자 지시) */}
+                    <div role="group" aria-label={`${c.name} 관리`} className={ACTION_GROUP}>
+                      <button type="button" className={ACTION} disabled={busyId === c.id} onClick={() => void toggle(c)}>
                         {c.active ? "숨기기" : "다시 표시"}
-                      </Button>
-                      <Button variant="tonal" size="sm" onClick={() => setEditing(c)}>
+                      </button>
+                      <button type="button" className={ACTION} disabled={busyId === c.id} onClick={() => setEditing(c)}>
                         수정
-                      </Button>
+                      </button>
+                      <button type="button" className={cn(ACTION, "text-red-600 dark:text-red-400")} disabled={busyId === c.id} onClick={() => void remove(c)}>
+                        삭제
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -225,7 +248,7 @@ export default function CandidateList() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-neutral-500">숨긴 후보는 새 월드컵에 나오지 않지만, 이미 끝난 월드컵 기록에는 그대로 남아요.</p>
+      <p className="text-xs text-neutral-500">숨긴 후보와 삭제한 후보는 새 월드컵에 나오지 않지만, 이미 끝난 월드컵 기록에는 그대로 남아요. 숨긴 후보는 다시 표시할 수 있고, 삭제한 후보는 목록에서 사라져요.</p>
 
       {viewing && <PhotoLightbox candidate={viewing} onClose={() => setViewing(null)} />}
 

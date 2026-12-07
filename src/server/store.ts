@@ -111,7 +111,7 @@ export async function getPlayer(db: Db, id: string): Promise<Player | null> {
 /* ───────── 후보 ───────── */
 
 export async function listCandidates(db: Db): Promise<Candidate[]> {
-  const rows = await db.query(`select ${CANDIDATE_COLS} from candidates order by created_at desc, id`);
+  const rows = await db.query(`select ${CANDIDATE_COLS} from candidates where deleted_at is null order by created_at desc, id`);
   return rows.map(toCandidate);
 }
 
@@ -148,7 +148,7 @@ export async function updateCandidate(
        face = case when $9::text is null then c.face else $10::real[] end,
        face_checked_at = case when $9::text is null then c.face_checked_at else now() end,
        photo_pending = case when $9::text is null then c.photo_pending else false end
-     from (select id, image_url as old_image_url from candidates where id = $1) old
+     from (select id, image_url as old_image_url from candidates where id = $1 and deleted_at is null) old
      where c.id = old.id
      returning c.id, c.name, c.group_name, c.title, c.height_cm, c.nationality, c.age, c.image_url, c.face, c.photo_pending, c.active, c.created_at, old.old_image_url`,
     [id, input.name, input.groupName, input.title, input.heightCm, input.nationality, input.age, active, photo?.imageUrl ?? null, photo?.face ?? null],
@@ -156,6 +156,27 @@ export async function updateCandidate(
   if (!row) return null;
   const candidate = toCandidate(row);
   return { candidate, replacedImageUrl: row.old_image_url !== candidate.imageUrl ? row.old_image_url : null };
+}
+
+export type DeleteCandidateResult =
+  | { kind: "deleted"; imageUrl: string } // 행을 지웠다. 사진 파일 정리는 호출한 쪽
+  | { kind: "archived" } // 게임에 나온 적 있어 행은 남기고 삭제 표시만 했다
+  | null; // 없거나 이미 삭제한 후보
+
+/**
+ * 후보 삭제. 어느 판(진행 중·버린 판 포함)에도 나온 적 없으면 행을 지우고,
+ * 나온 적 있으면 지난 기록(우승자·우승까지의 길·이어하기)이 깨지지 않게 행은 두고 삭제 표시 + 숨김으로 바꾼다.
+ */
+export async function deleteCandidate(db: Db, id: string): Promise<DeleteCandidateResult> {
+  const [gone] = await db.query<{ image_url: string }>(
+    `delete from candidates c where c.id = $1 and c.deleted_at is null
+       and not exists (select 1 from games g where c.id = any(g.entrants))
+     returning c.image_url`,
+    [id],
+  );
+  if (gone) return { kind: "deleted", imageUrl: gone.image_url };
+  const [archived] = await db.query(`update candidates set deleted_at = now(), active = false where id = $1 and deleted_at is null returning id`, [id]);
+  return archived ? { kind: "archived" } : null;
 }
 
 /* ───────── 월드컵 판 ───────── */
