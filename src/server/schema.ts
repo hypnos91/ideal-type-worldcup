@@ -45,6 +45,9 @@ export const SCHEMA = [
   `alter table games add column if not exists history_hidden boolean not null default false`,
   // 지운 기록은 제외 계산에서도 빠져야 한다. '목록에서만 지우던' 이전 버전에서 지운 기록을 맞춘다(여러 번 돌아도 같음)
   `update games set counted = false where history_hidden and counted`,
+  // 관리자가 삭제한 후보. 게임에 나온 적 있는 후보는 지난 기록이 깨지지 않게 행을 남기고 이 시각만 적는다
+  // (목록·새 판에서 빠짐). 한 번도 나온 적 없으면 행 자체를 지운다(2026-12-07 사용자 지시)
+  `alter table candidates add column if not exists deleted_at timestamptz`,
   // 앱 설정(관리자 비밀번호 해시 등)
   `create table if not exists settings (
     key text primary key,

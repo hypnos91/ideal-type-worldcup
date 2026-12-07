@@ -5,6 +5,8 @@ import type { Db } from "./db-types";
 import { applySchema } from "./schema";
 import {
   addCandidate,
+  deleteCandidate,
+  listCandidates,
   candidatesWithoutFaceCheck,
   countWithoutFaceCheck,
   findOrCreatePlayer,
@@ -203,5 +205,31 @@ describe("얼굴 위치", () => {
     expect(await countWithoutFaceCheck(db)).toBe(1);
     await setFace(db, "old", "https://img/old.webp", null);
     expect(await countWithoutFaceCheck(db)).toBe(0);
+  });
+});
+
+describe("후보 삭제", () => {
+  it("게임에 나온 적 없으면 행을 지우고 사진 주소를 돌려준다", async () => {
+    const [id] = await seed(1);
+    expect(await deleteCandidate(db, id)).toEqual({ kind: "deleted", imageUrl: "https://img/0.jpg" });
+    expect(await listCandidates(db)).toHaveLength(0);
+    expect(await deleteCandidate(db, id)).toBeNull();
+  });
+
+  it("게임에 나온 후보는 기록용으로 남기고 목록·새 판·수정에서 뺀다", async () => {
+    await seed(40);
+    const p = await player();
+    const s = await startGame(db, p.id, 32);
+    if (!s.ok) throw new Error();
+    await finish(p.id, s.game.id, s.game.entrants);
+    const finished = (await listFinishedGames(db, p.id))[0];
+    const champion = finished.championId!;
+    expect(await deleteCandidate(db, champion)).toEqual({ kind: "archived" });
+    expect((await listCandidates(db)).map((c) => c.id)).not.toContain(champion);
+    expect((await listFinishedGames(db, p.id))[0].championId).toBe(champion); // 우승 기록은 그대로
+    await resetSeen(db, p.id);
+    expect(await playableCandidateIds(db, p.id)).not.toContain(champion);
+    expect(await updateCandidate(db, champion, { ...base, name: "되살리기" }, true)).toBeNull();
+    expect(await deleteCandidate(db, champion)).toBeNull();
   });
 });
