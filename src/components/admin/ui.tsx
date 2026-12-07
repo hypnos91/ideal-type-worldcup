@@ -2,9 +2,10 @@
 
 // 관리자 화면 공용 부품. 그랜터 디자인 시스템(Tailwind neutral 팔레트, 버튼 filled/tonal/outlined/ghost,
 // 크기 40·32px, 표는 가로선만, 브랜드 액센트 sky-500)의 규격을 그대로 따른다.
-import { X } from "@phosphor-icons/react";
+import { DotsThreeVertical, X } from "@phosphor-icons/react";
 import { GlassButton } from "@/components/liquid-glass";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export function cn(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -173,5 +174,121 @@ export function Dialog({
         <div className="flex shrink-0 justify-end gap-2 px-6 pt-3 pb-5">{footer}</div>
       </div>
     </div>
+  );
+}
+
+export type MenuItem = { label: string; onSelect: () => void; tone?: "danger"; disabled?: boolean };
+
+const MENU_WIDTH = 144;
+
+/**
+ * 더보기(⋮) 아이콘 버튼 + 팝오버 메뉴(2026-12-07 사용자 지시: 숨기기·수정·삭제를 overflow 아이콘으로 묶고 클릭 시 Popover).
+ * 표처럼 overflow 로 잘리는 상자 안에서도 보이도록 메뉴는 body 에 portal 로 띄우고 버튼 위치에 맞춘다.
+ * 바깥 클릭·Esc·스크롤·창 크기 변경이면 닫고, 위아래 화살표로 항목 사이를 옮긴다.
+ */
+export function OverflowMenu({ label, items, disabled }: { label: string; items: MenuItem[]; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  // 버튼 아래 오른쪽 정렬, 화면 아래가 모자라면 위로 연다
+  useLayoutEffect(() => {
+    if (!open || !button.current) return;
+    const r = button.current.getBoundingClientRect();
+    const h = menu.current?.offsetHeight ?? 0;
+    const below = r.bottom + 4;
+    const top = below + h > window.innerHeight - 8 && r.top - 4 - h > 8 ? r.top - 4 - h : below;
+    const left = Math.min(Math.max(8, r.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8);
+    setPos({ top, left });
+    menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!menu.current?.contains(t) && !button.current?.contains(t)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        close();
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true); // 표 가로 스크롤 포함
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [open]);
+
+  const moveFocus = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const list = [...(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+  };
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          "inline-flex size-8 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-neutral-800 dark:hover:text-neutral-50",
+          open && "bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-neutral-50",
+        )}
+      >
+        <DotsThreeVertical weight="bold" className="size-5" />
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            aria-label={label}
+            onKeyDown={moveFocus}
+            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: MENU_WIDTH }}
+            className="fixed z-50 flex flex-col rounded-lg bg-white p-1 shadow-lg ring-1 ring-black/5 dark:bg-neutral-900 dark:ring-white/10"
+          >
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+                className={cn(
+                  "h-8 rounded-md px-2.5 text-left text-sm font-medium transition-colors outline-none hover:bg-neutral-100 focus-visible:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-neutral-800 dark:focus-visible:bg-neutral-800",
+                  item.tone === "danger" ? "text-red-600 dark:text-red-400" : "text-neutral-900 dark:text-neutral-50",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
